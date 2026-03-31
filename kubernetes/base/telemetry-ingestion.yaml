@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telemetry-ingestion
+  namespace: mlops
+  labels:
+    app: telemetry-ingestion
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: telemetry-ingestion
+  template:
+    metadata:
+      labels:
+        app: telemetry-ingestion
+    spec:
+      serviceAccountName: mlops-sa
+      containers:
+      - name: api
+        image: predictive-maintenance/telemetry-ingestion:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          valueFrom:
+            secretKeyRef:
+              name: kafka-connection
+              key: bootstrap_servers
+        - name: RAW_KAFKA_TOPIC
+          value: "iot-telemetry-raw"
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "1"
+            memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: telemetry-ingestion
+  namespace: mlops
+spec:
+  selector:
+    app: telemetry-ingestion
+  ports:
+  - port: 80
+    targetPort: 8080
+    name: http

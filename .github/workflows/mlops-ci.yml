@@ -1,0 +1,51 @@
+name: MLOps Training Pipeline CI
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'ml-pipelines/training/**'
+      - 'ml-pipelines/feature-engineering/**'
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'ml-pipelines/**'
+
+jobs:
+  validate-pipeline:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install kfp==2.3.0
+        pip install flake8 pytest
+
+    - name: Lint Python Code
+      run: |
+        flake8 ml-pipelines/ --count --select=E9,F63,F7,F82 --show-source --statistics
+
+    - name: Compile Kubeflow Pipeline
+      run: |
+        python ml-pipelines/training/pipeline.py
+        
+    - name: Verify compiled YAML artifact
+      run: |
+        if [ ! -f my_pipeline.yaml ]; then
+          echo "Pipeline YAML was not generated!"
+          exit 1
+        fi
+        
+    - name: Upload Pipeline Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: predictive_maintenance_pipeline
+        path: "*.yaml"

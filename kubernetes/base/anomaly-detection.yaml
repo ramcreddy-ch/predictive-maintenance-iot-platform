@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anomaly-detection
+  namespace: mlops
+  labels:
+    app: anomaly-detection
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: anomaly-detection
+  template:
+    metadata:
+      labels:
+        app: anomaly-detection
+    spec:
+      serviceAccountName: mlops-sa
+      containers:
+      - name: api
+        image: predictive-maintenance/anomaly-detection:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: TRITON_SERVER_URL
+          value: "triton-inference-server.mlops.svc.cluster.local:8001"
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          valueFrom:
+            secretKeyRef:
+              name: kafka-connection
+              key: bootstrap_servers
+        - name: FEAST_REDIS_HOST
+          valueFrom:
+            secretKeyRef:
+              name: feast-credentials
+              key: redis_host
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2000m"
+            memory: "2Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: anomaly-detection
+  namespace: mlops
+spec:
+  selector:
+    app: anomaly-detection
+  ports:
+  - port: 80
+    targetPort: 8080
+    name: http
